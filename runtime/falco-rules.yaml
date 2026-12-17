@@ -1,0 +1,50 @@
+# Custom Falco rules: runtime detection for the "shop" workload. Admission control
+# stops a bad manifest from starting; these rules catch malicious behaviour at
+# runtime, after a pod is already running - a web shell, tampering with system
+# binaries, or reading the mounted service-account token.
+#
+# Load alongside the Falco default ruleset:
+#   helm install falco falcosecurity/falco -n falco --create-namespace \
+#     --set-file customRules."shop-rules\.yaml"=runtime/falco-rules.yaml
+
+- macro: shop_container
+  condition: (k8s.ns.name = "shop")
+
+- list: shell_binaries
+  items: [sh, bash, dash, ash, zsh, ksh, csh]
+  override:
+    items: append
+
+- rule: Shell spawned in shop container
+  desc: An interactive shell was started inside a shop workload, which never needs one.
+  condition: >
+    spawned_process and shop_container and container
+    and proc.name in (shell_binaries)
+  output: >
+    Shell started in shop container
+    (pod=%k8s.pod.name ns=%k8s.ns.name container=%container.name
+     cmd=%proc.cmdline user=%user.name parent=%proc.pname)
+  priority: WARNING
+  tags: [shop, shell, mitre_execution, T1059]
+
+- rule: Write to system directory in shop container
+  desc: A process wrote under a system path in a shop container, which should run read-only.
+  condition: >
+    open_write and shop_container and container
+    and fd.name startswith /etc
+  output: >
+    Write under /etc in shop container
+    (pod=%k8s.pod.name ns=%k8s.ns.name file=%fd.name proc=%proc.cmdline user=%user.name)
+  priority: ERROR
+  tags: [shop, filesystem, mitre_persistence, T1098]
+
+- rule: Service account token read in shop container
+  desc: A process read the mounted Kubernetes service-account token, a step toward API access.
+  condition: >
+    open_read and shop_container and container
+    and fd.name contains /var/run/secrets/kubernetes.io/serviceaccount
+  output: >
+    Service-account token read in shop container
+    (pod=%k8s.pod.name ns=%k8s.ns.name file=%fd.name proc=%proc.cmdline user=%user.name)
+  priority: WARNING
+  tags: [shop, credentials, mitre_credential_access, T1552]

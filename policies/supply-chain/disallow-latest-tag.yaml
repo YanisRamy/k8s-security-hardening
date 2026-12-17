@@ -1,0 +1,34 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Require an immutable image reference
+    policies.kyverno.io/category: Supply chain
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      A ':latest' or untagged image is a moving target: the same manifest can run
+      different code tomorrow, and a rollback is meaningless. Images must be
+      pinned to a digest or to an explicit, non-latest tag.
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: all
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.all.all(c, c.image.contains('@sha256:') ||
+          (c.image.contains(':') && !c.image.endsWith(':latest')))
+      message: "Images must be pinned to a digest (@sha256:...) or an explicit non-latest tag."

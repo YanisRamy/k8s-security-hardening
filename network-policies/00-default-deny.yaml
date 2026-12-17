@@ -1,0 +1,11 @@
+# Default-deny for the whole "shop" namespace: no pod may receive or send any
+# traffic until another NetworkPolicy explicitly allows it. This is the
+# foundation of network segmentation - every allow below is additive.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: shop
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]

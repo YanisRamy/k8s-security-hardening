@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local Kubernetes / cloud state - never commit these
+kubeconfig
+*.kubeconfig
+*.tfstate
+*.tfstate.*
+*-secret.yaml
+!*-secret.example.yaml
+
+# SBOMs and scan output produced locally
+*.cdx.json
+*.sbom.json
+trivy-results.*
+
+# Tools and scratch
+bin/
+tools/
+.ruff_cache/

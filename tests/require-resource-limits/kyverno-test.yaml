@@ -1,0 +1,20 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-resource-limits
+policies:
+  - ../../policies/governance/require-resource-limits.yaml
+resources:
+  - good.yaml
+  - bad.yaml
+results:
+  - policy: require-resource-limits
+    rule: validation
+    resources: [good]
+    kind: Pod
+    result: pass
+  - policy: require-resource-limits
+    rule: validation
+    resources: [bad]
+    kind: Pod
+    result: fail

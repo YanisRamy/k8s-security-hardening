@@ -1,0 +1,31 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-resource-limits
+  annotations:
+    policies.kyverno.io/title: Require CPU and memory requests and limits
+    policies.kyverno.io/category: Governance
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      A container with no memory limit can starve every other pod on the node, so
+      a single compromised or buggy workload becomes a denial of service for the
+      whole cluster. Each container must set CPU and memory requests and limits.
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          c.?resources.?requests.?cpu.orValue('') != '' &&
+          c.?resources.?requests.?memory.orValue('') != '' &&
+          c.?resources.?limits.?cpu.orValue('') != '' &&
+          c.?resources.?limits.?memory.orValue('') != '')
+      message: "Each container must set resources.requests and resources.limits for cpu and memory."

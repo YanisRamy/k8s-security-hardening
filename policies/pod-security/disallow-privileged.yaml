@@ -1,0 +1,37 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privileged
+  annotations:
+    policies.kyverno.io/title: Disallow privileged containers
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Privileged containers disable almost all isolation from the host and are
+      the single biggest container-escape risk. No container, init container or
+      ephemeral container may run privileged, and privilege escalation must be
+      turned off explicitly.
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: all
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.all.all(c, c.?securityContext.?privileged.orValue(false) == false)
+      message: "Privileged containers are not allowed (securityContext.privileged must be false)."
+    - expression: >-
+        variables.all.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)
+      message: "allowPrivilegeEscalation must be set to false on every container."

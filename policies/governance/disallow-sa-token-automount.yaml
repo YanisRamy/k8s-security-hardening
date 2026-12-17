@@ -1,0 +1,28 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-sa-token-automount
+  annotations:
+    policies.kyverno.io/title: Disable service account token automount
+    policies.kyverno.io/category: Governance
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      By default every pod gets a mounted token that can call the Kubernetes API.
+      A workload that does not talk to the API should not carry one, so a web shell
+      cannot turn into cluster access. Set automountServiceAccountToken=false, and
+      grant it back explicitly to the few workloads that need it.
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: >-
+        object.spec.?automountServiceAccountToken.orValue(true) == false
+      message: "Set automountServiceAccountToken=false on the pod (grant it back only where the API is needed)."

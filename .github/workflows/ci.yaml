@@ -1,0 +1,147 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KYVERNO_VERSION: v1.20.0
+  KUBECONFORM_VERSION: v0.8.0
+  K8S_VERSION: "1.33.0"
+
+jobs:
+  policies:
+    name: Policies, manifests and scorecard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        uses: kyverno/action-install-cli@v0.2.0
+        with:
+          release: ${{ env.KYVERNO_VERSION }}
+
+      - name: Kyverno version
+        run: kyverno version
+
+      - name: Unit-test every admission control (pass + fail fixtures)
+        run: kyverno test tests/
+
+      - name: Compliant app must pass every policy
+        run: |
+          kyverno apply policies/pod-security/ policies/supply-chain/ policies/governance/ \
+            -r app/10-db.yaml -r app/20-web.yaml --cluster=false
+
+      - name: Install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+
+      - name: Validate Kubernetes manifests
+        run: |
+          kubeconform -strict -summary -kubernetes-version "${K8S_VERSION}" \
+            network-policies/ rbac/ app/
+
+      - name: Scorecard is up to date
+        run: node scripts/score.mjs --check
+
+  app:
+    name: Web app tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/web/requirements.txt ruff
+      - name: Lint
+        run: ruff check app/web
+      - name: Unit tests
+        working-directory: app/web
+        run: python -m unittest -v
+
+  build-sign:
+    name: Build, sign and SBOM
+    needs: [policies, app]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write        # keyless cosign signing via the workflow's OIDC token
+    env:
+      REGISTRY: ghcr.io
+      WEB_IMAGE: ghcr.io/yanisramy/k8s-security-hardening/web
+      DB_IMAGE: ghcr.io/yanisramy/k8s-security-hardening/postgres
+      POSTGRES_REF: docker.io/library/postgres:17
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Image metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.WEB_IMAGE }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=sha,format=long
+
+      - name: Build and push the web image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: app/web
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+
+      - name: Sign the web image (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${WEB_IMAGE}@${DIGEST}"
+
+      - name: Generate and attest an SBOM for the web image
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.WEB_IMAGE }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: web-sbom.cdx.json
+
+      - name: Attach the SBOM attestation (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign attest --yes --type cyclonedx \
+            --predicate web-sbom.cdx.json "${WEB_IMAGE}@${DIGEST}"
+
+      - name: Mirror the database image into our registry and sign it
+        run: |
+          docker buildx imagetools create -t "${DB_IMAGE}:17" "${POSTGRES_REF}"
+          DB_DIGEST=$(docker buildx imagetools inspect "${DB_IMAGE}:17" \
+            --format '{{.Manifest.Digest}}')
+          echo "Mirrored ${DB_IMAGE}:17 -> ${DB_DIGEST}"
+          cosign sign --yes "${DB_IMAGE}@${DB_DIGEST}"

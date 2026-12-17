@@ -1,0 +1,13 @@
+# The workload namespace. Pod Security Admission is set to "restricted" as a
+# second line of defence: even if a Kyverno policy were disabled, the Kubernetes
+# built-in admission would still reject a privileged or root workload here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    kubernetes.io/metadata.name: shop
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

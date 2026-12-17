@@ -1,0 +1,49 @@
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: require-signed-images
+  annotations:
+    policies.kyverno.io/title: Require images signed by this project's CI
+    policies.kyverno.io/category: Supply chain
+    policies.kyverno.io/severity: critical
+    policies.kyverno.io/description: >-
+      Only images signed by this repository's GitHub Actions workflow may run.
+      Signing is keyless (Sigstore cosign): the signature is tied to the workflow
+      identity and recorded in the public Rekor transparency log, so an attacker
+      who pushes an unsigned or foreign image to the registry still cannot get it
+      admitted. Tags are also rewritten to digests at admission.
+spec:
+  validationActions: [Deny]
+  webhookConfiguration:
+    timeoutSeconds: 15
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: 'ghcr.io/yanisramy/*'
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: 'https://token.actions.githubusercontent.com'
+              subjectRegExp: '^https://github\.com/YanisRamy/k8s-security-hardening/\.github/workflows/.+@refs/.+$'
+          additionalExtensions:
+            sourceRepositoryURI: 'https://github.com/YanisRamy/k8s-security-hardening'
+            runnerEnvironment: 'github-hosted'
+        ctlog:
+          url: 'https://rekor.sigstore.dev'
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.ci])).all(e, e > 0)
+      message: "Image is not signed by the k8s-security-hardening CI (Sigstore keyless)."
