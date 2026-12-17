@@ -1,0 +1,95 @@
+{
+  "stage": "1-default",
+  "label": "Default Kubernetes",
+  "when": "2026-12-17T23:37:48.024Z",
+  "violating": 13,
+  "blocked": 0,
+  "compliantAdmitted": true,
+  "errors": 0,
+  "results": [
+    {
+      "control": "compliant pod",
+      "fixture": "good",
+      "admitted": true,
+      "ms": 891
+    },
+    {
+      "control": "disallow-host-namespaces",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 479
+    },
+    {
+      "control": "disallow-host-path",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 473
+    },
+    {
+      "control": "disallow-host-ports",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 497
+    },
+    {
+      "control": "disallow-latest-tag",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 480
+    },
+    {
+      "control": "disallow-privileged",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 514
+    },
+    {
+      "control": "disallow-sa-token-automount",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 451
+    },
+    {
+      "control": "drop-all-capabilities",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 494
+    },
+    {
+      "control": "require-readonly-rootfs",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 463
+    },
+    {
+      "control": "require-resource-limits",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 472
+    },
+    {
+      "control": "require-run-as-nonroot",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 458
+    },
+    {
+      "control": "require-seccomp",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 459
+    },
+    {
+      "control": "restrict-image-registries",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 447
+    },
+    {
+      "control": "require-signed-images",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 454
+    }
+  ]
+}

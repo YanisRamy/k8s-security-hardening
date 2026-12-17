@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+// Renders the live-cluster evidence in docs/live/ into:
+//   docs/live/README.md      - the evidence report (tables, numbers, method)
+//   docs/live/admission.svg  - heatmap: which layer blocks which violating pod
+// Inputs are the JSON files written by admission-matrix.mjs, netcheck.mjs and
+// falcocheck.mjs. Missing inputs are skipped, so it can run at any stage.
+
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const LIVE = join(ROOT, "docs", "live");
+const read = (f) => (existsSync(join(LIVE, f)) ? JSON.parse(readFileSync(join(LIVE, f), "utf8")) : null);
+
+const stages = readdirSync(LIVE)
+  .filter((f) => /^admission-.+\.json$/.test(f)).sort()
+  .map((f) => read(f));
+const latency = readdirSync(LIVE).filter((f) => /^latency-.+\.json$/.test(f)).sort().map((f) => read(f));
+const netBefore = read("network-before.json");
+const netAfter = read("network-after.json");
+const falco = read("falco.json");
+
+// Row order: most severe first, image provenance on top.
+const ORDER = [
+  "require-signed-images", "disallow-privileged", "require-run-as-nonroot",
+  "disallow-host-namespaces", "disallow-host-path", "drop-all-capabilities",
+  "restrict-image-registries", "disallow-host-ports", "require-seccomp",
+  "require-readonly-rootfs", "require-resource-limits", "disallow-latest-tag",
+  "disallow-sa-token-automount",
+];
+const rows = ORDER.filter((c) => stages.some((s) => s.results.some((r) => r.control === c && r.fixture === "bad")));
+const cell = (s, c) => s.results.find((r) => r.control === c && r.fixture === "bad");
+
+// --- SVG heatmap ---------------------------------------------------------------
+const COLORS = { admitted: "#e5484d", psa: "#3e63dd", kyverno: "#30a46c", error: "#6e7681" };
+function svg() {
+  const left = 250, top = 92, cw = 150, ch = 26, gap = 4;
+  const width = left + stages.length * (cw + gap) + 24;
+  const height = top + rows.length * (ch + gap) + 96;
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Segoe UI, Helvetica, Arial, sans-serif">`;
+  s += `<rect width="100%" height="100%" rx="14" fill="#0d1117"/>`;
+  s += `<text x="24" y="36" fill="#f0f6fc" font-size="20" font-weight="700">Which layer stops which violating pod</text>`;
+  s += `<text x="24" y="58" fill="#8b949e" font-size="13">${rows.length} violating pods sent through the admission chain of a live AKS cluster (kubectl --dry-run=server)</text>`;
+  stages.forEach((st, i) => {
+    const x = left + i * (cw + gap) + cw / 2;
+    s += `<text x="${x}" y="${top - 12}" fill="#c9d1d9" font-size="12.5" font-weight="600" text-anchor="middle">${esc(st.label)}</text>`;
+  });
+  rows.forEach((c, j) => {
+    const y = top + j * (ch + gap);
+    s += `<text x="${left - 12}" y="${y + ch / 2 + 4}" fill="#c9d1d9" font-size="12.5" text-anchor="end">${esc(c)}</text>`;
+    stages.forEach((st, i) => {
+      const r = cell(st, c);
+      const x = left + i * (cw + gap);
+      let color = COLORS.error, txt = "n/a";
+      if (r) {
+        if (r.admitted) { color = COLORS.admitted; txt = "admitted"; }
+        else if (r.layer === "Pod Security Admission") { color = COLORS.psa; txt = "blocked · PSA"; }
+        else if (r.layer === "Kyverno") { color = COLORS.kyverno; txt = "blocked · Kyverno"; }
+      }
+      s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="5" fill="${color}"/>`;
+      s += `<text x="${x + cw / 2}" y="${y + ch / 2 + 4}" fill="#ffffff" font-size="11.5" font-weight="600" text-anchor="middle">${txt}</text>`;
+    });
+  });
+  const ty = top + rows.length * (ch + gap) + 22;
+  s += `<text x="${left - 12}" y="${ty}" fill="#f0f6fc" font-size="13" font-weight="700" text-anchor="end">blocked</text>`;
+  stages.forEach((st, i) => {
+    const x = left + i * (cw + gap) + cw / 2;
+    const all = st.blocked === st.violating;
+    s += `<text x="${x}" y="${ty}" fill="${all ? "#3fb950" : st.blocked === 0 ? "#f85149" : "#d29922"}" font-size="16" font-weight="800" text-anchor="middle">${st.blocked} / ${st.violating}</text>`;
+  });
+  const ly = ty + 34;
+  [["admitted", "admitted - the attack gets in"], ["psa", "blocked by Pod Security Admission"], ["kyverno", "blocked by Kyverno"]]
+    .forEach(([k, t], i) => {
+      const x = 24 + i * 250;
+      s += `<rect x="${x}" y="${ly - 11}" width="14" height="14" rx="3" fill="${COLORS[k]}"/>`;
+      s += `<text x="${x + 22}" y="${ly + 1}" fill="#8b949e" font-size="12">${t}</text>`;
+    });
+  return s + "</svg>\n";
+}
+if (stages.length) writeFileSync(join(LIVE, "admission.svg"), svg());
+
+// --- markdown report -----------------------------------------------------------
+const md = [];
+md.push("# Live evidence (AKS)", "");
+md.push("_Generated by `scripts/render-live.mjs` from the JSON measurements in this folder._", "");
+if (stages.length) {
+  md.push("## Admission: which layer blocks which attack", "");
+  md.push("![admission heatmap](admission.svg)", "");
+  md.push("| Configuration | Violating pods blocked | Compliant pod |", "| --- | :---: | :---: |");
+  for (const st of stages) md.push(`| ${st.label} | **${st.blocked} / ${st.violating}** | ${st.compliantAdmitted ? "admitted ✅" : "denied ❌"} |`);
+  md.push("");
+}
+if (latency.length) {
+  md.push("## Admission latency (the cost of the checks)", "");
+  md.push("Server round trip of a `--dry-run=server` pod creation, read from kubectl's own request log (`-v=6`).", "");
+  md.push("| Configuration | Runs | p50 | p95 | First call |", "| --- | :---: | :---: | :---: | :---: |");
+  for (const l of latency) md.push(`| ${l.label} | ${l.samples.length} | ${l.p50} ms | ${l.p95} ms | ${l.first} ms |`);
+  md.push("");
+}
+const netTable = (n) => {
+  const out = ["| From | To | Expected | Measured |", "| --- | --- | :---: | :---: |"];
+  for (const r of n.results) out.push(`| ${r.from} | ${r.why} | ${r.expected} | ${r.got === r.expected ? "✅" : "⚠️"} ${r.got} |`);
+  return out;
+};
+if (netBefore || netAfter) {
+  md.push("## Network segmentation, before and after the NetworkPolicies", "");
+  md.push("Real TCP connections opened from inside the pods (Python in the distroless image, no shell).", "");
+  if (netBefore) md.push(`**Before:** ${netBefore.matches} / ${netBefore.total} paths as intended`, "", ...netTable(netBefore), "");
+  if (netAfter) md.push(`**After:** ${netAfter.matches} / ${netAfter.total} paths as intended`, "", ...netTable(netAfter), "");
+}
+if (falco) {
+  md.push("## Runtime: a shell in a running pod", "");
+  md.push("| Step | Outcome |", "| --- | --- |");
+  for (const s of falco.steps) {
+    const outcome = s.step === "spawn a shell"
+      ? (s.detected ? "**detected** by Falco" : "not detected")
+      : (s.prevented ? `**prevented** — \`${s.output}\`` : "ran");
+    md.push(`| ${s.step} | ${outcome} |`);
+  }
+  if (falco.detectionLatencyMs) {
+    md.push("", `Falco raised **${falco.alerts.length} alert(s)**; from the system call to the alert in Falco's log: **${falco.detectionLatencyMs.median} ms** median (min ${falco.detectionLatencyMs.min} ms, max ${falco.detectionLatencyMs.max} ms).`);
+  }
+  md.push("");
+}
+writeFileSync(join(LIVE, "README.md"), md.join("\n"));
+console.log(`rendered ${stages.length} admission stage(s), ${latency.length} latency set(s), network ${netBefore ? "before " : ""}${netAfter ? "after" : ""}, falco ${falco ? "yes" : "no"}`);

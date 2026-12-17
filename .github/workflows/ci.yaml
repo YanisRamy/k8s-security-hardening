@@ -119,6 +119,24 @@ jobs:
           provenance: true
           sbom: true
 
+      # The signature is a quality gate: an image is signed only after it has
+      # proved it boots and serves. A broken build stays unsigned, so the
+      # cluster's signing policy refuses to run it.
+      - name: Smoke-test the image before signing it
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run --rm "${WEB_IMAGE}@${DIGEST}" -c "import app, psycopg; print('imports ok, psycopg', psycopg.__version__)"
+          cid=$(docker run -d -p 8080:8080 "${WEB_IMAGE}@${DIGEST}")
+          ok=0
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/healthz; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs "$cid" 2>&1 | tail -20
+          docker rm -f "$cid" >/dev/null
+          [ "$ok" = 1 ] || { echo "the web image did not serve /healthz"; exit 1; }
+
       - name: Sign the web image (keyless)
         env:
           DIGEST: ${{ steps.build.outputs.digest }}

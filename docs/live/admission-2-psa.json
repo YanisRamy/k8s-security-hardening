@@ -1,0 +1,109 @@
+{
+  "stage": "2-psa",
+  "label": "Pod Security Admission",
+  "when": "2026-12-17T23:38:15.383Z",
+  "violating": 13,
+  "blocked": 7,
+  "compliantAdmitted": true,
+  "errors": 0,
+  "results": [
+    {
+      "control": "compliant pod",
+      "fixture": "good",
+      "admitted": true,
+      "ms": 440
+    },
+    {
+      "control": "disallow-host-namespaces",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 442,
+      "layer": "Pod Security Admission",
+      "reason": "host namespaces (hostNetwork=true, hostPID=true)"
+    },
+    {
+      "control": "disallow-host-path",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 487,
+      "layer": "Pod Security Admission",
+      "reason": "restricted volume types (volume \"host\" uses restricted volume type \"hostPath\")"
+    },
+    {
+      "control": "disallow-host-ports",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 437,
+      "layer": "Pod Security Admission",
+      "reason": "hostPort (container \"web\" uses hostPort 8080)"
+    },
+    {
+      "control": "disallow-latest-tag",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 489
+    },
+    {
+      "control": "disallow-privileged",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 435,
+      "layer": "Pod Security Admission",
+      "reason": "privileged (container \"web\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false)"
+    },
+    {
+      "control": "disallow-sa-token-automount",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 495
+    },
+    {
+      "control": "drop-all-capabilities",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 446,
+      "layer": "Pod Security Admission",
+      "reason": "unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]; container \"web\" must not include \"SYS_ADMIN\" in securityContext.capabilities.add)"
+    },
+    {
+      "control": "require-readonly-rootfs",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 451
+    },
+    {
+      "control": "require-resource-limits",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 464
+    },
+    {
+      "control": "require-run-as-nonroot",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 458,
+      "layer": "Pod Security Admission",
+      "reason": "runAsNonRoot != true (pod must not set securityContext.runAsNonRoot=false)"
+    },
+    {
+      "control": "require-seccomp",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 484,
+      "layer": "Pod Security Admission",
+      "reason": "seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"
+    },
+    {
+      "control": "restrict-image-registries",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 452
+    },
+    {
+      "control": "require-signed-images",
+      "fixture": "bad",
+      "admitted": true,
+      "ms": 478
+    }
+  ]
+}

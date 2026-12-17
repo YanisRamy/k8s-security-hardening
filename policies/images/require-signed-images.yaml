@@ -32,11 +32,17 @@ spec:
       cosign:
         keyless:
           identities:
+            # Only this repository's ci.yaml workflow, on main or a version tag.
             - issuer: 'https://token.actions.githubusercontent.com'
-              subjectRegExp: '^https://github\.com/YanisRamy/k8s-security-hardening/\.github/workflows/.+@refs/.+$'
+              subjectRegExp: '^https://github\.com/YanisRamy/k8s-security-hardening/\.github/workflows/ci\.yaml@refs/(heads/main|tags/v.+)$'
+          # Signed by a push build of this repository - never a pull request,
+          # so a fork's PR cannot produce an admissible image. These are the
+          # Fulcio v1 GitHub extensions: the v2 names (runnerEnvironment,
+          # sourceRepositoryURI) need Kyverno >= 1.20.1, and on 1.20.0 they make
+          # the policy fail closed on every image - found by the live test.
           additionalExtensions:
-            sourceRepositoryURI: 'https://github.com/YanisRamy/k8s-security-hardening'
-            runnerEnvironment: 'github-hosted'
+            githubWorkflowRepository: 'YanisRamy/k8s-security-hardening'
+            githubWorkflowTrigger: 'push'
         ctlog:
           url: 'https://rekor.sigstore.dev'
   validationConfigurations:

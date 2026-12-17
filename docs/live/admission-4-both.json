@@ -1,0 +1,121 @@
+{
+  "stage": "4-both",
+  "label": "PSA + Kyverno",
+  "when": "2026-12-17T23:43:06.479Z",
+  "violating": 13,
+  "blocked": 13,
+  "compliantAdmitted": true,
+  "errors": 0,
+  "results": [
+    {
+      "control": "compliant pod",
+      "fixture": "good",
+      "admitted": true,
+      "ms": 4297
+    },
+    {
+      "control": "disallow-host-namespaces",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 542,
+      "layer": "Pod Security Admission",
+      "reason": "host namespaces (hostNetwork=true, hostPID=true)"
+    },
+    {
+      "control": "disallow-host-path",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 492,
+      "layer": "Pod Security Admission",
+      "reason": "restricted volume types (volume \"host\" uses restricted volume type \"hostPath\")"
+    },
+    {
+      "control": "disallow-host-ports",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 467,
+      "layer": "Pod Security Admission",
+      "reason": "hostPort (container \"web\" uses hostPort 8080)"
+    },
+    {
+      "control": "disallow-latest-tag",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 923,
+      "layer": "Kyverno",
+      "reason": "Policy require-signed-images error: failed to update digest: failed to resolve digest for image ghcr.io/yanisramy/k8s-security-hardening/web:latest: GET https://ghcr.io/v2/yanisramy/k8s-security-hardening/web/manifests/latest: MANIFEST_UNKNOWN: manifest unknown"
+    },
+    {
+      "control": "disallow-privileged",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 491,
+      "layer": "Pod Security Admission",
+      "reason": "privileged (container \"web\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false)"
+    },
+    {
+      "control": "disallow-sa-token-automount",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 537,
+      "layer": "Kyverno",
+      "reason": "Policy disallow-sa-token-automount failed: Set automountServiceAccountToken=false on the pod (grant it back only where the API is needed)."
+    },
+    {
+      "control": "drop-all-capabilities",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 498,
+      "layer": "Pod Security Admission",
+      "reason": "unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]; container \"web\" must not include \"SYS_ADMIN\" in securityContext.capabilities.add)"
+    },
+    {
+      "control": "require-readonly-rootfs",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 445,
+      "layer": "Kyverno",
+      "reason": "Policy require-readonly-rootfs failed: Every container must set securityContext.readOnlyRootFilesystem=true."
+    },
+    {
+      "control": "require-resource-limits",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 520,
+      "layer": "Kyverno",
+      "reason": "Policy require-resource-limits failed: Each container must set resources.requests and resources.limits for cpu and memory."
+    },
+    {
+      "control": "require-run-as-nonroot",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 454,
+      "layer": "Pod Security Admission",
+      "reason": "runAsNonRoot != true (pod must not set securityContext.runAsNonRoot=false)"
+    },
+    {
+      "control": "require-seccomp",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 456,
+      "layer": "Pod Security Admission",
+      "reason": "seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"
+    },
+    {
+      "control": "restrict-image-registries",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 452,
+      "layer": "Kyverno",
+      "reason": "Policy restrict-image-registries failed: Images must come from ghcr.io/yanisramy/ ."
+    },
+    {
+      "control": "require-signed-images",
+      "fixture": "bad",
+      "admitted": false,
+      "ms": 3836,
+      "layer": "Kyverno",
+      "reason": "Policy require-signed-images failed: Image is not signed by the k8s-security-hardening CI (Sigstore keyless).; verification details: image \"ghcr.io/yanisramy/k8s-security-hardening/web:unsigned-canary@sha256:0dbc2b67b4ff78029838bd6b2a78578601135a8dbdb41beda2bbdcdaec34e47d\", attestor \"ci\": failed to verify cosign signatures: no signatures found"
+    }
+  ]
+}
