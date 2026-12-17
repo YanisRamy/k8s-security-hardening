@@ -1,0 +1,66 @@
+# A probe in an unrelated namespace, used by scripts/netcheck.mjs to try to reach
+# the shop tiers from "elsewhere in the cluster". It is itself a compliant
+# workload: the same signed, hardened web image, so it passes every admission
+# control - the network layer is what has to stop it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outsider
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: outsider-probe
+  namespace: outsider
+spec:
+  selector:
+    app: outsider-probe
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: outsider-probe
+  namespace: outsider
+  labels:
+    app: outsider-probe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: outsider-probe
+  template:
+    metadata:
+      labels:
+        app: outsider-probe
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: probe
+          image: ghcr.io/yanisramy/k8s-security-hardening/web@sha256:a0c794c191874871b65f674c4dbfdc21b9f3a290790584bb6655865f99678fa6
+          ports:
+            - containerPort: 8080
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: 100m, memory: 128Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}

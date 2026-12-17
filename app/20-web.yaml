@@ -48,7 +48,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/yanisramy/k8s-security-hardening/web:1.0.0
+          image: ghcr.io/yanisramy/k8s-security-hardening/web@sha256:a0c794c191874871b65f674c4dbfdc21b9f3a290790584bb6655865f99678fa6
           ports:
             - containerPort: 8080
           env:

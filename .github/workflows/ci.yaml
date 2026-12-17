@@ -46,7 +46,7 @@ jobs:
       - name: Validate Kubernetes manifests
         run: |
           kubeconform -strict -summary -kubernetes-version "${K8S_VERSION}" \
-            network-policies/ rbac/ app/
+            network-policies/ rbac/ app/ tests/live/
 
       - name: Scorecard is up to date
         run: node scripts/score.mjs --check
@@ -137,6 +137,20 @@ jobs:
         run: |
           cosign attest --yes --type cyclonedx \
             --predicate web-sbom.cdx.json "${WEB_IMAGE}@${DIGEST}"
+
+      # Negative test for the signing policy: the same app with one extra label,
+      # so a different digest, pushed WITHOUT a signature. It plays an attacker who
+      # gained push access to the registry: admission must reject it.
+      - name: Push an unsigned canary image
+        uses: docker/build-push-action@v6
+        with:
+          context: app/web
+          push: true
+          tags: ${{ env.WEB_IMAGE }}:unsigned-canary
+          labels: |
+            org.opencontainers.image.description=Deliberately unsigned - admission must reject it
+          provenance: false
+          sbom: false
 
       - name: Mirror the database image into our registry and sign it
         run: |

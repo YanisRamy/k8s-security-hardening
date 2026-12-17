@@ -21,6 +21,13 @@ spec:
         apiVersions: [v1]
         operations: [CREATE, UPDATE]
         resources: [pods]
+  # Platform namespaces run privileged agents by design (Cilium, Falco, Kyverno
+  # itself). They are exempted explicitly; every other namespace is enforced,
+  # so a new namespace is protected by default instead of opting in.
+  matchConditions:
+    - name: skip-platform-namespaces
+      expression: >-
+        !(request.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno', 'falco'])
   variables:
     - name: all
       expression: >-
