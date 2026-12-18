@@ -1,0 +1,21 @@
+$ node scripts/netcheck.mjs --stage before      # no NetworkPolicy yet
+✓ OPEN     shop      -> db:5432                                        web -> database: the one allowed path
+× OPEN     shop      -> example.com:443                                web -> internet: exfiltration path
+× OPEN     shop      -> kubernetes.default.svc:443                     web -> Kubernetes API
+× OPEN     shop      -> outsider-probe.outsider.svc.cluster.local:8080 web -> another namespace (lateral move)
+× OPEN     outsider  -> db.shop.svc.cluster.local:5432                 other namespace -> database
+× OPEN     outsider  -> web.shop.svc.cluster.local:8080                other namespace -> web, bypassing ingress
+✓ OPEN     outsider  -> example.com:443                                control: the probe itself can reach out
+
+before: 2/7 paths behave as the policies intend
+
+$ node scripts/netcheck.mjs --stage after       # default-deny + web->db only
+✓ OPEN     shop      -> db:5432                                        web -> database: the one allowed path
+✓ BLOCKED  shop      -> example.com:443                                web -> internet: exfiltration path
+✓ BLOCKED  shop      -> kubernetes.default.svc:443                     web -> Kubernetes API
+✓ BLOCKED  shop      -> outsider-probe.outsider.svc.cluster.local:8080 web -> another namespace (lateral move)
+✓ BLOCKED  outsider  -> db.shop.svc.cluster.local:5432                 other namespace -> database
+✓ BLOCKED  outsider  -> web.shop.svc.cluster.local:8080                other namespace -> web, bypassing ingress
+✓ OPEN     outsider  -> example.com:443                                control: the probe itself can reach out
+
+after: 7/7 paths behave as the policies intend

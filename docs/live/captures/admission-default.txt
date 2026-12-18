@@ -1,0 +1,18 @@
+$ node scripts/admission-matrix.mjs --stage 1-default --label "Default Kubernetes" --latency 30
++ compliant pod                admitted
+- disallow-host-namespaces     admitted
+- disallow-host-path           admitted
+- disallow-host-ports          admitted
+- disallow-latest-tag          admitted
+- disallow-privileged          admitted
+- disallow-sa-token-automount  admitted
+- drop-all-capabilities        admitted
+- require-readonly-rootfs      admitted
+- require-resource-limits      admitted
+- require-run-as-nonroot       admitted
+- require-seccomp              admitted
+- restrict-image-registries    admitted
+- require-signed-images        admitted
+
+Default Kubernetes: 0/13 violating pods blocked, compliant pod admitted
+admission latency (server round trip, 30 runs): p50 69 ms, p95 78 ms, first 67 ms

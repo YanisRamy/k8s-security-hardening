@@ -14,7 +14,7 @@
 // from the syscall's own timestamp to the moment the alert hit the Falco log.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,25 @@ const KUBECTL = process.env.KUBECTL || "kubectl";
 const OUT = join(ROOT, "docs", "live");
 mkdirSync(OUT, { recursive: true });
 const RULE = "Shell spawned in shop container";
+
+// Prints a result: a check mark wherever the defence held (prevented or
+// detected), a cross wherever it did not.
+function report(res) {
+  for (const s of res.steps) {
+    if (s.step === "spawn a shell") console.log(`\u2022 ran        ${s.step.padEnd(32)} ${s.output}`);
+    else console.log(`${s.prevented ? "\u2713 PREVENTED" : "\u00d7 ran      "}  ${s.step.padEnd(32)} ${s.output}`);
+  }
+  const shells = res.steps.length;
+  const ok = res.alerts.length >= shells;
+  const lat = res.detectionLatencyMs;
+  console.log(`\n${ok ? "\u2713 DETECTED " : "\u00d7 MISSED   "}  ${res.alerts.length}/${shells} shells raised the Falco alert "${RULE}"` +
+    (lat ? ` - median ${lat.median} ms after the syscall` : ""));
+  for (const a of res.alerts) console.log(`    ${a.priority}  ${a.cmdline}  (${a.latencyMs} ms)`);
+}
+
+// --print <file>: re-print a stored measurement instead of measuring again.
+const pi = process.argv.indexOf("--print");
+if (pi >= 0) { report(JSON.parse(readFileSync(process.argv[pi + 1], "utf8"))); process.exit(0); }
 
 function kubectl(argv) {
   const r = spawnSync(KUBECTL, argv, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -33,19 +52,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const db = kubectl(["get", "pod", "-n", "shop", "-l", "app=db", "-o", "jsonpath={.items[0].metadata.name}"]).out;
 if (!db) { console.error("no db pod in namespace shop"); process.exit(2); }
 
+// Each command carries a per-run marker, so only this run's alerts are counted
+// - no dependence on the laptop and node clocks agreeing.
+const RUN = `falcocheck-${Date.now().toString(36)}`;
 const steps = [
-  { step: "spawn a shell", cmd: "id", expect: "detected" },
-  { step: "write under /etc", cmd: "echo pwned > /etc/pwned", expect: "prevented" },
-  { step: "read the service-account token", cmd: "cat /var/run/secrets/kubernetes.io/serviceaccount/token", expect: "prevented" },
+  { step: "spawn a shell", cmd: `id # ${RUN}`, expect: "detected" },
+  { step: "write under /etc", cmd: `echo pwned > /etc/pwned # ${RUN}`, expect: "prevented" },
+  { step: "read the service-account token", cmd: `cat /var/run/secrets/kubernetes.io/serviceaccount/token # ${RUN}`, expect: "prevented" },
 ];
 
 const started = new Date();
 for (const s of steps) {
   const r = kubectl(["exec", "-n", "shop", db, "--", "sh", "-c", s.cmd]);
   s.exitCode = r.code;
-  s.output = (r.out || r.err).split("\n").slice(-1)[0];
+  // Keep the shell's own message, not kubectl's "command terminated" trailer.
+  const lines = `${r.out}\n${r.err}`.split("\n").map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("command terminated"));
+  s.output = lines[0] || `exit code ${r.code}`;
   s.prevented = r.code !== 0;
-  console.log(`${s.prevented ? "PREVENTED" : "ran      "}  ${s.step.padEnd(32)} ${s.output}`);
 }
 
 // Give Falco a moment, then collect its alerts for this pod.
@@ -62,6 +86,7 @@ for (const line of logs.split("\n")) {
   let ev;
   try { ev = JSON.parse(line.slice(sp + 1)); } catch { continue; }
   if (ev.rule !== RULE || ev.output_fields?.["k8s.pod.name"] !== db) continue;
+  if (!String(ev.output_fields?.["proc.cmdline"] || "").includes(RUN)) continue;
   const latency = Date.parse(logTs) - Date.parse(ev.time);
   alerts.push({
     rule: ev.rule, priority: ev.priority, eventTime: ev.time, loggedAt: logTs,
@@ -74,10 +99,8 @@ const detected = alerts.length > 0;
 steps[0].detected = detected;
 const lat = alerts.map((a) => a.latencyMs).filter((x) => x !== null).sort((a, b) => a - b);
 const result = {
-  when: started.toISOString(), pod: db, steps, alerts,
+  when: started.toISOString(), run: RUN, pod: db, steps, alerts,
   detectionLatencyMs: lat.length ? { min: lat[0], max: lat[lat.length - 1], median: lat[Math.floor(lat.length / 2)] } : null,
 };
 writeFileSync(join(OUT, "falco.json"), JSON.stringify(result, null, 2) + "\n");
-
-console.log(`\nFalco "${RULE}": ${alerts.length} alert(s) for ${db}`);
-for (const a of alerts) console.log(`  ${a.priority}  ${a.cmdline}  (alert ${a.latencyMs} ms after the syscall)`);
+report(result);

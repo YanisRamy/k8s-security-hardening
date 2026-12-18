@@ -1,0 +1,17 @@
+$ node scripts/admission-matrix.mjs --stage 2-psa --label "Pod Security Admission"
++ compliant pod                admitted
+- disallow-host-namespaces     DENIED by Pod Security Admission
+- disallow-host-path           DENIED by Pod Security Admission
+- disallow-host-ports          DENIED by Pod Security Admission
+- disallow-latest-tag          admitted
+- disallow-privileged          DENIED by Pod Security Admission
+- disallow-sa-token-automount  admitted
+- drop-all-capabilities        DENIED by Pod Security Admission
+- require-readonly-rootfs      admitted
+- require-resource-limits      admitted
+- require-run-as-nonroot       DENIED by Pod Security Admission
+- require-seccomp              DENIED by Pod Security Admission
+- restrict-image-registries    admitted
+- require-signed-images        admitted
+
+Pod Security Admission: 7/13 violating pods blocked, compliant pod admitted

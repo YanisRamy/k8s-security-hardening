@@ -1,0 +1,17 @@
+$ node scripts/admission-matrix.mjs --stage 4-both --label "PSA + Kyverno" --latency 30
++ compliant pod                DENIED by Kyverno
+- disallow-host-namespaces     DENIED by Pod Security Admission
+- disallow-privileged          DENIED by Pod Security Admission
+- require-signed-images        DENIED by Kyverno
+  ...
+PSA + Kyverno: 13/13 violating pods blocked, compliant pod DENIED
+admission latency (server round trip, 30 runs): p50 1907 ms, p95 2092 ms, first 2079 ms
+
+$ # why was the compliant, correctly signed pod refused?
+Policy require-signed-images failed: Image is not signed by the k8s-security-hardening CI
+(Sigstore keyless).; attestor "ci": failed to build cosign verification opts:
+invalid certificate extension "runnerEnvironment" in additionalExtensions
+
+$ # fix: use the Fulcio v1 GitHub extensions that Kyverno 1.20.0 supports
+PSA + Kyverno: 13/13 violating pods blocked, compliant pod admitted
+admission latency (server round trip, 30 runs): p50 88 ms, p95 96 ms, first 84 ms

@@ -1,0 +1,9 @@
+$ node scripts/falcocheck.mjs                    # a shell inside the running db pod
+• ran        spawn a shell                    uid=999(postgres) gid=999(postgres) groups=999(postgres),101(ssl-cert)
+✓ PREVENTED  write under /etc                 sh: 1: cannot create /etc/pwned: Read-only file system
+✓ PREVENTED  read the service-account token   cat: /var/run/secrets/kubernetes.io/serviceaccount/token: No such file or directory
+
+✓ DETECTED   3/3 shells raised the Falco alert "Shell spawned in shop container" - median 2 ms after the syscall
+    Warning  sh -c id # falcocheck-mxs85m9v  (2 ms)
+    Warning  sh -c echo pwned > /etc/pwned # falcocheck-mxs85m9v  (3 ms)
+    Warning  sh -c cat /var/run/secrets/kubernetes.io/serviceaccount/token # falcocheck-mxs85m9v  (2 ms)

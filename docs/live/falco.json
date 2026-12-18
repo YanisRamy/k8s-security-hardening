@@ -1,0 +1,66 @@
+{
+  "when": "2026-12-18T00:02:59.203Z",
+  "run": "falcocheck-mxs85m9v",
+  "pod": "db-84c44bd8cd-xk55f",
+  "steps": [
+    {
+      "step": "spawn a shell",
+      "cmd": "id # falcocheck-mxs85m9v",
+      "expect": "detected",
+      "exitCode": 0,
+      "output": "uid=999(postgres) gid=999(postgres) groups=999(postgres),101(ssl-cert)",
+      "prevented": false,
+      "detected": true
+    },
+    {
+      "step": "write under /etc",
+      "cmd": "echo pwned > /etc/pwned # falcocheck-mxs85m9v",
+      "expect": "prevented",
+      "exitCode": 2,
+      "output": "sh: 1: cannot create /etc/pwned: Read-only file system",
+      "prevented": true
+    },
+    {
+      "step": "read the service-account token",
+      "cmd": "cat /var/run/secrets/kubernetes.io/serviceaccount/token # falcocheck-mxs85m9v",
+      "expect": "prevented",
+      "exitCode": 1,
+      "output": "cat: /var/run/secrets/kubernetes.io/serviceaccount/token: No such file or directory",
+      "prevented": true
+    }
+  ],
+  "alerts": [
+    {
+      "rule": "Shell spawned in shop container",
+      "priority": "Warning",
+      "eventTime": "2026-12-18T00:03:00.926531237Z",
+      "loggedAt": "2026-12-18T00:03:00.928875299Z",
+      "latencyMs": 2,
+      "cmdline": "sh -c id # falcocheck-mxs85m9v",
+      "user": "postgres"
+    },
+    {
+      "rule": "Shell spawned in shop container",
+      "priority": "Warning",
+      "eventTime": "2026-12-18T00:03:01.513109808Z",
+      "loggedAt": "2026-12-18T00:03:01.516117670Z",
+      "latencyMs": 3,
+      "cmdline": "sh -c echo pwned > /etc/pwned # falcocheck-mxs85m9v",
+      "user": "postgres"
+    },
+    {
+      "rule": "Shell spawned in shop container",
+      "priority": "Warning",
+      "eventTime": "2026-12-18T00:03:02.073116483Z",
+      "loggedAt": "2026-12-18T00:03:02.075831302Z",
+      "latencyMs": 2,
+      "cmdline": "sh -c cat /var/run/secrets/kubernetes.io/serviceaccount/token # falcocheck-mxs85m9v",
+      "user": "postgres"
+    }
+  ],
+  "detectionLatencyMs": {
+    "min": 2,
+    "max": 3,
+    "median": 2
+  }
+}

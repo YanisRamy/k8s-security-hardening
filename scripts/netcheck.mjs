@@ -13,16 +13,29 @@
 // Results go to docs/live/network-<stage>.json.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KUBECTL = process.env.KUBECTL || "kubectl";
 const OUT = join(ROOT, "docs", "live");
-const stageIdx = process.argv.indexOf("--stage");
-const stage = stageIdx >= 0 ? process.argv[stageIdx + 1] : "after";
+const argOf = (n) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : null; };
+const stage = argOf("stage") || "after";
 mkdirSync(OUT, { recursive: true });
+
+// One line per path: a check mark when the path behaves as the policies intend,
+// a cross when a path that should be blocked is open (or the reverse).
+const fmt = (r) => `${r.got === r.expected ? "\u2713" : "\u00d7"} ${r.got.padEnd(8)} ${r.from.padEnd(9)} -> ${r.to.padEnd(46)} ${r.why}`;
+const summary = (n) => `${n.stage}: ${n.matches}/${n.total} paths behave as the policies intend`;
+
+// --print <file>: re-print a stored measurement instead of measuring again.
+if (argOf("print")) {
+  const n = JSON.parse(readFileSync(argOf("print"), "utf8"));
+  for (const r of n.results) console.log(fmt(r));
+  console.log(`\n${summary(n)}`);
+  process.exit(0);
+}
 
 const PROBE = [
   "import socket, sys",
@@ -64,11 +77,12 @@ const results = [];
 for (const [ns, pod, host, port, expected, why] of checks) {
   const got = kubectl(["exec", "-n", ns, pod, "--", "python3", "-c", PROBE, host, String(port)]);
   const state = got.startsWith("OPEN") ? "OPEN" : "BLOCKED";
-  results.push({ from: ns, to: `${host}:${port}`, why, expected, got: state, detail: got });
-  console.log(`${state.padEnd(8)} ${ns.padEnd(9)} -> ${(host + ":" + port).padEnd(46)} ${why}`);
+  const row = { from: ns, to: `${host}:${port}`, why, expected, got: state, detail: got };
+  results.push(row);
+  console.log(fmt(row));
 }
 
 const matches = results.filter((r) => r.got === r.expected).length;
-writeFileSync(join(OUT, `network-${stage}.json`), JSON.stringify(
-  { stage, when: new Date().toISOString(), matches, total: results.length, results }, null, 2) + "\n");
-console.log(`\n${stage}: ${matches}/${results.length} paths behave as the policies intend`);
+const out = { stage, when: new Date().toISOString(), matches, total: results.length, results };
+writeFileSync(join(OUT, `network-${stage}.json`), JSON.stringify(out, null, 2) + "\n");
+console.log(`\n${summary(out)}`);

@@ -1,0 +1,13 @@
+$ kubectl get pods -n shop -l app=web
+NAME                   READY   STATUS             RESTARTS        AGE
+web-86c6b8cb75-8n7wt   0/1     CrashLoopBackOff   6 (3m54s ago)   10m
+web-86c6b8cb75-qds57   0/1     CrashLoopBackOff   6 (3m27s ago)   10m
+
+$ kubectl logs -n shop web-86c6b8cb75-8n7wt --previous | grep Error
+  File "/usr/lib/python3.11/importlib/__init__.py", line 126, in import_module
+  File "/deps/psycopg/__init__.py", line 9, in <module>
+ModuleNotFoundError: No module named 'typing_extensions'
+
+$ # builder was python:3.13, runtime distroless debian12 = python 3.11
+$ # fix: both stages on Debian 13 / Python 3.13, and CI now smoke-tests
+$ # the image (imports + a real /healthz request) BEFORE signing it

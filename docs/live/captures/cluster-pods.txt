@@ -1,0 +1,12 @@
+$ kubectl get pods -A -o wide | grep -E "shop|kyverno|falco|outsider"
+NAMESPACE     NAME                                                   READY   STATUS    RESTARTS      AGE
+falco         falco-55ggg                                            2/2     Running   0             19m
+falco         falco-msc55                                            2/2     Running   0             19m
+kyverno       kyverno-admission-controller-777f447497-pn4wm          1/1     Running   0             24m
+kyverno       kyverno-background-controller-76b58f7bbf-7ks9x         1/1     Running   0             24m
+kyverno       kyverno-cleanup-controller-65497c54ff-rftdd            1/1     Running   0             24m
+kyverno       kyverno-reports-controller-5959766b88-lrmhs            1/1     Running   0             24m
+outsider      outsider-probe-54db86c749-strqr                        1/1     Running   0             4m22s
+shop          db-84c44bd8cd-xk55f                                    1/1     Running   0             18m
+shop          web-5ccff4dc84-cgg8j                                   1/1     Running   0             4m1s
+shop          web-5ccff4dc84-rnwqw                                   1/1     Running   0             4m22s

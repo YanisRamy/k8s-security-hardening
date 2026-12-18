@@ -1,0 +1,7 @@
+$ kubectl logs -n falco ... | grep "Shell spawned in shop container"   # one raw alert
+{
+  "time": "2026-12-18T00:02:33.542020285Z",
+  "rule": "Shell spawned in shop container",
+  "priority": "Warning",
+  "output": "00:02:33.542020285: Warning Shell started in shop container (pod=db-84c44bd8cd-xk55f ns=shop container=postgres\n cmd=sh -c cat /var/run/secrets/kubernetes.io/serviceaccount/token user=postgres parent=containerd-shim) container_id=de77a3a68664 container_name=postgres container_image_repository=ghcr.io/yanisramy/k8s-security-hardening/postgres container_image_tag=efcb3e334688a3d2f3f953d4cdb111a2db966c0dbebb821a386bca053f9b22a7 k8s_pod_name=db-84c44bd8cd-xk55f k8s_ns_name=shop"
+}

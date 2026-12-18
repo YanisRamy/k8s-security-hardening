@@ -1,0 +1,14 @@
+$ kubectl get policyreports -A    # Kyverno background audit of what is actually running
+NAMESPACE   NAME                                   KIND         NAME                              PASS   FAIL   WARN   ERROR   SKIP   AGE
+outsider    0287100c-0522-4124-912e-f37549b7a451   Pod          outsider-probe-54db86c749-strqr   12     0      0      0       0      5m10s
+outsider    5012f365-a313-4fd6-b03c-03acc29b2bff   ReplicaSet   outsider-probe-57ffbbf968         12     0      0      0       0      13m
+outsider    a311d31e-b921-494a-92e7-45cd1ec9cc1e   Deployment   outsider-probe                    12     0      0      0       0      13m
+outsider    da3774bd-45ac-40de-9ed0-fb320d09075e   ReplicaSet   outsider-probe-54db86c749         12     0      0      0       0      5m10s
+shop        07efcb68-7799-49bc-8139-374899c011c5   Deployment   db                                12     0      0      0       0      19m
+shop        2f4ece15-eaa0-44d4-9646-cb05591ee313   ReplicaSet   web-5ccff4dc84                    12     0      0      0       0      5m11s
+shop        4e20f8ef-c309-4837-ad2e-37c2401231be   Pod          web-5ccff4dc84-rnwqw              12     0      0      0       0      5m11s
+shop        958cfdf8-25df-4bca-99b5-446652790e49   Deployment   web                               12     0      0      0       0      19m
+shop        a768c0db-c274-4ba3-bd4e-633d36914159   Pod          db-84c44bd8cd-xk55f               12     0      0      0       0      19m
+shop        d95c6fec-e8c8-43bc-890e-f59421a0ae14   ReplicaSet   web-86c6b8cb75                    12     0      0      0       0      19m
+shop        ec9d352e-76d8-4067-9c4b-550a1d411817   Pod          web-5ccff4dc84-cgg8j              12     0      0      0       0      4m49s
+shop        f4913a11-ea5f-4ee7-ac44-a63c200defa2   ReplicaSet   db-84c44bd8cd                     12     0      0      0       0      19m

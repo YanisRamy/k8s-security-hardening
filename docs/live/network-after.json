@@ -1,0 +1,64 @@
+{
+  "stage": "after",
+  "when": "2026-12-18T00:01:53.758Z",
+  "matches": 7,
+  "total": 7,
+  "results": [
+    {
+      "from": "shop",
+      "to": "db:5432",
+      "why": "web -> database: the one allowed path",
+      "expected": "OPEN",
+      "got": "OPEN",
+      "detail": "OPEN"
+    },
+    {
+      "from": "shop",
+      "to": "example.com:443",
+      "why": "web -> internet: exfiltration path",
+      "expected": "BLOCKED",
+      "got": "BLOCKED",
+      "detail": "BLOCKED TimeoutError"
+    },
+    {
+      "from": "shop",
+      "to": "kubernetes.default.svc:443",
+      "why": "web -> Kubernetes API",
+      "expected": "BLOCKED",
+      "got": "BLOCKED",
+      "detail": "BLOCKED TimeoutError"
+    },
+    {
+      "from": "shop",
+      "to": "outsider-probe.outsider.svc.cluster.local:8080",
+      "why": "web -> another namespace (lateral move)",
+      "expected": "BLOCKED",
+      "got": "BLOCKED",
+      "detail": "BLOCKED TimeoutError"
+    },
+    {
+      "from": "outsider",
+      "to": "db.shop.svc.cluster.local:5432",
+      "why": "other namespace -> database",
+      "expected": "BLOCKED",
+      "got": "BLOCKED",
+      "detail": "BLOCKED TimeoutError"
+    },
+    {
+      "from": "outsider",
+      "to": "web.shop.svc.cluster.local:8080",
+      "why": "other namespace -> web, bypassing ingress",
+      "expected": "BLOCKED",
+      "got": "BLOCKED",
+      "detail": "BLOCKED TimeoutError"
+    },
+    {
+      "from": "outsider",
+      "to": "example.com:443",
+      "why": "control: the probe itself can reach out",
+      "expected": "OPEN",
+      "got": "OPEN",
+      "detail": "OPEN"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+$ kubectl apply -f tests/disallow-privileged/bad.yaml      # privileged + privilege escalation
+Error from server (Forbidden): error when creating "tests/disallow-privileged/bad.yaml": pods "bad" is 
+forbidden: violates PodSecurity "restricted:latest": privileged (container "web" must not set 
+securityContext.privileged=true), allowPrivilegeEscalation != false (container "web" must set 
+securityContext.allowPrivilegeEscalation=false)
+
+$ kubectl apply -f tests/require-resource-limits/bad.yaml  # no CPU/memory limits (DoS)
+Error from server: error when creating "tests/require-resource-limits/bad.yaml": admission webhook 
+"vpol.validate.kyverno.svc-fail-finegrained-require-resource-limits" denied the request: Policy 
+require-resource-limits failed: Each container must set resources.requests and resources.limits for cpu and 
+memory.
+
+$ kubectl apply -f canary-pod.yaml   # fully compliant pod, but the image is NOT signed by our CI
+Error from server: error when creating "canary-pod.yaml": admission webhook 
+"ivpol.validate.kyverno.svc-fail-finegrained-require-signed-images" denied the request: Policy 
+require-signed-images failed: Image is not signed by the k8s-security-hardening CI (Sigstore keyless). ... 
+attestor "ci": failed to verify cosign signatures: no signatures found
+
+$ kubectl apply -f tests/disallow-privileged/good.yaml    # compliant + signed: admitted
+pod/good created (server dry run)

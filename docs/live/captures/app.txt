@@ -1,0 +1,10 @@
+$ curl -s localhost:18080/
+{"service":"shop-web","visits":1}
+
+{"service":"shop-web","visits":2}
+
+{"service":"shop-web","visits":3}
+
+$ curl -s localhost:18080/readyz
+{"status":"ready"}
+
